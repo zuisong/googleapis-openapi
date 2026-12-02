@@ -5786,7 +5786,7 @@
         "description": "Media resolution for tokenization.",
         "properties": {
           "level": {
-            "description": "The tokenization quality used for given media. for Gemini API support .",
+            "description": "The tokenization quality used for given media.",
             "enum": [
               "MEDIA_RESOLUTION_UNSPECIFIED",
               "MEDIA_RESOLUTION_LOW",
