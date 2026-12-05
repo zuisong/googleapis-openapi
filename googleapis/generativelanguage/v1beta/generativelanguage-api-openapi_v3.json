@@ -21,6 +21,16 @@
   ],
   "components": {
     "schemas": {
+      "ActivityEnd": {
+        "description": "Marks the end of user activity.",
+        "properties": {},
+        "type": "object"
+      },
+      "ActivityStart": {
+        "description": "Marks the start of user activity.",
+        "properties": {},
+        "type": "object"
+      },
       "AsyncBatchEmbedContentRequest": {
         "description": "Request for an `AsyncBatchEmbedContent` operation.",
         "properties": {
@@ -41,6 +51,26 @@
           "semanticRetrieverChunk": {
             "$ref": "#/components/schemas/SemanticRetrieverChunk",
             "description": "Identifier for a `Chunk` fetched via Semantic Retriever."
+          }
+        },
+        "type": "object"
+      },
+      "AudioChunk": {
+        "description": "Representation of an audio chunk.",
+        "properties": {
+          "data": {
+            "description": "Raw bytes of the audio chunk.",
+            "format": "byte",
+            "type": "string"
+          },
+          "mimeType": {
+            "description": "The MIME type of the content of the audio chunk, such as \"audio/wav\".",
+            "type": "string"
+          },
+          "sourceMetadata": {
+            "$ref": "#/components/schemas/SourceMetadata",
+            "description": "Output only. Prompts and config used for generating this audio chunk.",
+            "readOnly": true
           }
         },
         "type": "object"
@@ -358,6 +388,222 @@
         },
         "type": "object"
       },
+      "BidiGenerateContentClientContent": {
+        "description": "Incremental update of the current conversation delivered from the client. All of the content here is unconditionally appended to the conversation history and used as part of the prompt to the model to generate content. A message here will interrupt any current model generation.",
+        "properties": {
+          "turnComplete": {
+            "description": "Optional. If true, indicates that the server content generation should start with the currently accumulated prompt. Otherwise, the server awaits additional messages before starting generation.",
+            "type": "boolean"
+          },
+          "turns": {
+            "description": "Optional. The content appended to the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries, this is a repeated field that contains conversation history and the latest request.",
+            "items": {
+              "$ref": "#/components/schemas/Content"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateContentClientMessage": {
+        "description": "Messages sent by the client in the BidiGenerateContent call.",
+        "properties": {
+          "clientContent": {
+            "$ref": "#/components/schemas/BidiGenerateContentClientContent",
+            "description": "Optional. Incremental update of the current conversation delivered from the client."
+          },
+          "contextUpdate": {
+            "$ref": "#/components/schemas/BidiGenerateContentContextUpdate",
+            "description": "Optional. Updates to the context of the current session."
+          },
+          "realtimeInput": {
+            "$ref": "#/components/schemas/BidiGenerateContentRealtimeInput",
+            "description": "Optional. User input that is sent in real time."
+          },
+          "setup": {
+            "$ref": "#/components/schemas/BidiGenerateContentSetup",
+            "description": "Optional. Session configuration sent only in the first client message."
+          },
+          "toolResponse": {
+            "$ref": "#/components/schemas/BidiGenerateContentToolResponse",
+            "description": "Optional. Response to a `ToolCallMessage` received from the server."
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateContentContextUpdate": {
+        "description": "Updates to the context of the current session. Only fields that are set will be updated. Updates are guaranteed to be processed *in order* with the rest of the inputs.",
+        "properties": {
+          "systemInstruction": {
+            "$ref": "#/components/schemas/Content",
+            "description": "Optional. If set, overrides `BidiGenerateContentSetup.system_instruction`. See the comments there for more details. Be careful, may affect prefix caching."
+          },
+          "tools": {
+            "$ref": "#/components/schemas/Tools",
+            "description": "Optional. An updated list of `Tools` the model may use to generate the subsequent responses. Be careful, may affect prefix caching."
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateContentRealtimeInput": {
+        "description": "User input that is sent in real time. The different modalities (audio, video and text) are handled as concurrent streams. The ordering across these streams is not guaranteed. This is different from BidiGenerateContentClientContent in a few ways: * Can be sent continuously without interruption to model generation. * If there is a need to mix data interleaved across the BidiGenerateContentClientContent and the BidiGenerateContentRealtimeInput, the server attempts to optimize for best response, but there are no guarantees. * End of turn is not explicitly specified, but is rather derived from user activity (for example, end of speech). * Even before the end of turn, the data is processed incrementally to optimize for a fast start of the response from the model.",
+        "properties": {
+          "activityEnd": {
+            "$ref": "#/components/schemas/ActivityEnd",
+            "description": "Optional. Marks the end of user activity. This can only be sent if automatic (i.e. server-side) activity detection is disabled."
+          },
+          "activityStart": {
+            "$ref": "#/components/schemas/ActivityStart",
+            "description": "Optional. Marks the start of user activity. This can only be sent if automatic (i.e. server-side) activity detection is disabled."
+          },
+          "audio": {
+            "$ref": "#/components/schemas/Blob",
+            "description": "Optional. These form the realtime audio input stream."
+          },
+          "audioStreamEnd": {
+            "description": "Optional. Indicates that the audio stream has ended, e.g. because the microphone was turned off. This should only be sent when automatic activity detection is enabled (which is the default). The client can reopen the stream by sending an audio message.",
+            "type": "boolean"
+          },
+          "mediaChunks": {
+            "description": "Optional. Inlined bytes data for media input. Multiple `media_chunks` are not supported, all but the first will be ignored. DEPRECATED: Use one of `audio`, `video`, or `text` instead.",
+            "items": {
+              "$ref": "#/components/schemas/Blob"
+            },
+            "type": "array"
+          },
+          "mediaResolution": {
+            "$ref": "#/components/schemas/MediaResolution",
+            "description": "Optional. The media resolution to use. If not specified, `setup.generation_config.media_resolution` is used or a default if the setup is not provided."
+          },
+          "text": {
+            "description": "Optional. These form the realtime text input stream.",
+            "type": "string"
+          },
+          "video": {
+            "$ref": "#/components/schemas/Blob",
+            "description": "Optional. These form the realtime video input stream."
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateContentServerContent": {
+        "description": "Incremental server update generated by the model in response to client messages. Content is generated as quickly as possible, and not in real time. Clients may choose to buffer and play it out in real time. ",
+        "properties": {
+          "generationComplete": {
+            "description": "Output only. If true, indicates that the model is done generating. When model is interrupted while generating there will be no 'generation_complete' message in interrupted turn, it will go through 'interrupted > turn_complete'. When model assumes realtime playback there will be delay between generation_complete and turn_complete that is caused by model waiting for playback to finish.",
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "groundingMetadata": {
+            "$ref": "#/components/schemas/GroundingMetadata",
+            "description": "Output only. Grounding metadata for the generated content.",
+            "readOnly": true
+          },
+          "inputTranscription": {
+            "$ref": "#/components/schemas/BidiGenerateContentTranscription",
+            "description": "Output only. Input audio transcription. The transcription is sent independently of the other server messages and there is no guaranteed ordering.",
+            "readOnly": true
+          },
+          "interactionStatus": {
+            "description": "Output only. The current activity status of the live session. Always sent alongside `turn_complete`.",
+            "enum": [
+              "INTERACTION_STATUS_UNSPECIFIED",
+              "IN_PROGRESS",
+              "REQUIRES_ACTION",
+              "IDLE"
+            ],
+            "enumDeprecated": [
+              false,
+              false,
+              true,
+              false
+            ],
+            "readOnly": true,
+            "type": "string"
+          },
+          "interimInputTranscription": {
+            "$ref": "#/components/schemas/BidiGenerateContentTranscription",
+            "description": "Output only. Low latency transcription updated while the user is speaking. This field is subject to frequent updates.",
+            "readOnly": true
+          },
+          "interrupted": {
+            "description": "Output only. If true, indicates that a client message has interrupted current model generation. If the client is playing out the content in real time, this is a good signal to stop and empty the current playback queue.",
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "modelTurn": {
+            "$ref": "#/components/schemas/Content",
+            "description": "Output only. The content that the model has generated as part of the current conversation with the user.",
+            "readOnly": true
+          },
+          "outputTranscription": {
+            "$ref": "#/components/schemas/BidiGenerateContentTranscription",
+            "description": "Output only. Output audio transcription. These transcriptions are part of the Generation output of the server. The last output transcription of this turn is sent before either `generation_complete` or `interrupted`, which in turn are followed by `turn_complete`. There is no guaranteed exact ordering between transcriptions and other `model_turn` output but the server tries to send the transcripts close to the corresponding audio output.",
+            "readOnly": true
+          },
+          "turnComplete": {
+            "description": "Output only. If true, indicates that the model has completed its turn. Generation will only start in response to additional client messages. Note when playback status reporting is enabled, this is emitted only when the playback status indicates that the playback is done. Future playback status of the same generation will be ignored.",
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "urlContextMetadata": {
+            "$ref": "#/components/schemas/UrlContextMetadata",
+            "readOnly": true
+          },
+          "waitingForInput": {
+            "description": "Output only. If true, indicates that the model is not generating content because it is waiting for more input from the user, e.g. because it expects the user to continue talking.",
+            "readOnly": true,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateContentServerMessage": {
+        "description": "Response message for the BidiGenerateContent call.",
+        "properties": {
+          "goAway": {
+            "$ref": "#/components/schemas/GoAway",
+            "description": "Output only. A notice that the server will soon disconnect.",
+            "readOnly": true
+          },
+          "serverContent": {
+            "$ref": "#/components/schemas/BidiGenerateContentServerContent",
+            "description": "Output only. Content generated by the model in response to client messages.",
+            "readOnly": true
+          },
+          "sessionResumptionUpdate": {
+            "$ref": "#/components/schemas/SessionResumptionUpdate",
+            "description": "Output only. Update of the session resumption state.",
+            "readOnly": true
+          },
+          "setupComplete": {
+            "$ref": "#/components/schemas/BidiGenerateContentSetupComplete",
+            "description": "Output only. Sent in response to a `BidiGenerateContentSetup` message from the client when setup is complete.",
+            "readOnly": true
+          },
+          "toolCall": {
+            "$ref": "#/components/schemas/BidiGenerateContentToolCall",
+            "description": "Output only. Request for the client to execute the `function_calls` and return the responses with the matching `id`s.",
+            "readOnly": true
+          },
+          "toolCallCancellation": {
+            "$ref": "#/components/schemas/BidiGenerateContentToolCallCancellation",
+            "description": "Output only. Notification for the client that a previously issued `ToolCallMessage` with the specified `id`s should be cancelled.",
+            "readOnly": true
+          },
+          "usageMetadata": {
+            "$ref": "#/components/schemas/LiveUsageMetadata",
+            "description": "Output only. Usage metadata about the response(s).",
+            "readOnly": true
+          },
+          "voiceActivity": {
+            "$ref": "#/components/schemas/VoiceActivity",
+            "description": "Output only. Voice activity detected in audio stream.",
+            "readOnly": true
+          }
+        },
+        "type": "object"
+      },
       "BidiGenerateContentSetup": {
         "description": "Message to be sent in the first (and only in the first) `BidiGenerateContentClientMessage`. Contains configuration that will apply for the duration of the streaming RPC. Clients should wait for a `BidiGenerateContentSetupComplete` message before sending any additional messages.",
         "properties": {
@@ -416,6 +662,270 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "BidiGenerateContentSetupComplete": {
+        "description": "Sent in response to a `BidiGenerateContentSetup` message from the client.",
+        "properties": {},
+        "type": "object"
+      },
+      "BidiGenerateContentToolCall": {
+        "description": "Request for the client to execute the `function_calls` and return the responses with the matching `id`s.",
+        "properties": {
+          "functionCalls": {
+            "description": "Output only. The function call to be executed.",
+            "items": {
+              "$ref": "#/components/schemas/FunctionCall"
+            },
+            "readOnly": true,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateContentToolCallCancellation": {
+        "description": "Notification for the client that a previously issued `ToolCallMessage` with the specified `id`s should not have been executed and should be cancelled. If there were side-effects to those tool calls, clients may attempt to undo the tool calls. This message occurs only in cases where the clients interrupt server turns.",
+        "properties": {
+          "ids": {
+            "description": "Output only. The ids of the tool calls to be cancelled.",
+            "items": {
+              "type": "string"
+            },
+            "readOnly": true,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateContentToolResponse": {
+        "description": "Client generated response to a `ToolCall` received from the server. Individual `FunctionResponse` objects are matched to the respective `FunctionCall` objects by the `id` field. Note that in the unary and server-streaming GenerateContent APIs function calling happens by exchanging the `Content` parts, while in the bidi GenerateContent APIs function calling happens over these dedicated set of messages.",
+        "properties": {
+          "functionResponses": {
+            "description": "Optional. The response to the function calls.",
+            "items": {
+              "$ref": "#/components/schemas/FunctionResponse"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateContentTranscription": {
+        "description": "Transcription of audio (input or output).",
+        "properties": {
+          "endOffset": {
+            "description": "Optional. End offset in time of the transcription relative to the start of the audio.",
+            "format": "google-duration",
+            "type": "string"
+          },
+          "languageCode": {
+            "description": "The BCP-47 language code of the transcription.",
+            "type": "string"
+          },
+          "startOffset": {
+            "description": "Optional. Start offset in time of the transcription relative to the start of the audio.",
+            "format": "google-duration",
+            "type": "string"
+          },
+          "text": {
+            "description": "Transcription text.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateMusicClientContent": {
+        "description": "User input to start or steer the music.",
+        "properties": {
+          "weightedPrompts": {
+            "description": "Required. Weighted prompts as the model input.",
+            "items": {
+              "$ref": "#/components/schemas/WeightedPrompt"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateMusicClientMessage": {
+        "description": "Messages sent by the client in the BidiGenerateMusic call.",
+        "properties": {
+          "clientContent": {
+            "$ref": "#/components/schemas/BidiGenerateMusicClientContent",
+            "description": "Optional. Weighted prompts and music generation configs as the input of music generation."
+          },
+          "musicGenerationConfig": {
+            "$ref": "#/components/schemas/BidiGenerateMusicGenerationConfig",
+            "description": "Optional. Configuration for music generation."
+          },
+          "playbackControl": {
+            "description": "Optional. Playback control signal for the music generation.",
+            "enum": [
+              "PLAYBACK_CONTROL_UNSPECIFIED",
+              "PLAY",
+              "PAUSE",
+              "STOP",
+              "RESET_CONTEXT"
+            ],
+            "type": "string"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/BidiGenerateMusicSetup",
+            "description": "Optional. Session configuration sent in the first and only first client message."
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateMusicFilteredPrompt": {
+        "description": "Filtered prompt with reason.",
+        "properties": {
+          "filteredReason": {
+            "description": "Output only. The reason why the prompt was filtered.",
+            "readOnly": true,
+            "type": "string"
+          },
+          "text": {
+            "description": "Optional. Text prompt.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateMusicGenerationConfig": {
+        "description": "Configuration for music generation.",
+        "properties": {
+          "bpm": {
+            "description": "Optional. Beats per minute. Range is [60, 200].",
+            "format": "int32",
+            "type": "integer"
+          },
+          "brightness": {
+            "description": "Optional. Higher value produces brighter audio. Range is [0.0, 1.0].",
+            "format": "float",
+            "type": "number"
+          },
+          "density": {
+            "description": "Optional. Density of sounds. Range is [0.0, 1.0].",
+            "format": "float",
+            "type": "number"
+          },
+          "guidance": {
+            "description": "Optional. Controls how closely the model follows prompts. Higher guidance follows more closely, but will make transitions more abrupt. Range is [0.0, 6.0]. Default is 4.0.",
+            "format": "float",
+            "type": "number"
+          },
+          "musicGenerationMode": {
+            "description": "Optional. The mode of music generation. Default is QUALITY.",
+            "enum": [
+              "MUSIC_GENERATION_MODE_UNSPECIFIED",
+              "QUALITY",
+              "DIVERSITY",
+              "VOCALIZATION"
+            ],
+            "type": "string"
+          },
+          "muteBass": {
+            "description": "Optional. The audio output should not contain bass.",
+            "type": "boolean"
+          },
+          "muteDrums": {
+            "description": "Optional. The audio output should not contain drums.",
+            "type": "boolean"
+          },
+          "onlyBassAndDrums": {
+            "description": "Optional. The audio output should only contain bass and drums.",
+            "type": "boolean"
+          },
+          "scale": {
+            "description": "Optional. Scale of the generated music.",
+            "enum": [
+              "SCALE_UNSPECIFIED",
+              "C_MAJOR_A_MINOR",
+              "D_FLAT_MAJOR_B_FLAT_MINOR",
+              "D_MAJOR_B_MINOR",
+              "E_FLAT_MAJOR_C_MINOR",
+              "E_MAJOR_D_FLAT_MINOR",
+              "F_MAJOR_D_MINOR",
+              "G_FLAT_MAJOR_E_FLAT_MINOR",
+              "G_MAJOR_E_MINOR",
+              "A_FLAT_MAJOR_F_MINOR",
+              "A_MAJOR_G_FLAT_MINOR",
+              "B_FLAT_MAJOR_G_MINOR",
+              "B_MAJOR_A_FLAT_MINOR"
+            ],
+            "type": "string"
+          },
+          "seed": {
+            "description": "Optional. Seeds audio generation. If not set, the request uses a randomly generated seed.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "temperature": {
+            "description": "Optional. Controls the variance in audio generation. Higher values produce higher variance. Range is [0.0, 3.0]. Default is 1.1.",
+            "format": "float",
+            "type": "number"
+          },
+          "topK": {
+            "description": "Optional. Controls how the model selects tokens for output. Samples the topK tokens with the highest probabilities. Range is [1, 1000]. Default is 40.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateMusicServerContent": {
+        "description": "Incremental server update generated by the model in response to client messages. Content is generated as quickly as possible, and not in real time. Clients may choose to buffer and play it out in real time.",
+        "properties": {
+          "audioChunks": {
+            "description": "Output only. Audio chunks that the model has generated.",
+            "items": {
+              "$ref": "#/components/schemas/AudioChunk"
+            },
+            "readOnly": true,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateMusicServerMessage": {
+        "description": "Response message for the BidiGenerateMusic call.",
+        "properties": {
+          "filteredPrompt": {
+            "$ref": "#/components/schemas/BidiGenerateMusicFilteredPrompt",
+            "description": "Output only. Filtered prompt with reason.",
+            "readOnly": true
+          },
+          "serverContent": {
+            "$ref": "#/components/schemas/BidiGenerateMusicServerContent",
+            "description": "Output only. Content generated by the model in response to client messages.",
+            "readOnly": true
+          },
+          "setupComplete": {
+            "$ref": "#/components/schemas/BidiGenerateMusicSetupComplete",
+            "description": "Output only. Sent in response to a `BidiGenerateMusicSetup` message from the client when setup is complete.",
+            "readOnly": true
+          },
+          "warning": {
+            "description": "Output only. The warning message from the server. Warnings won't terminate the stream.",
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateMusicSetup": {
+        "description": "Message to be sent in the first (and only in the first) `BidiGenerateMusicClientMessage`. Clients should wait for a `BidiGenerateMusicSetupComplete` message before sending any additional messages.",
+        "properties": {
+          "model": {
+            "description": "Required. The model's resource name. This serves as an ID for the model to use. Format: `models/{model}`",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "BidiGenerateMusicSetupComplete": {
+        "description": "Sent in response to a `BidiGenerateMusicSetup` message from the client.",
+        "properties": {},
         "type": "object"
       },
       "Blob": {
@@ -3004,6 +3514,17 @@
         },
         "type": "object"
       },
+      "GoAway": {
+        "description": "A notice that the server will soon disconnect.",
+        "properties": {
+          "timeLeft": {
+            "description": "The remaining time before the connection will be terminated as ABORTED. This duration will never be less than a model-specific minimum, which will be specified together with the rate limits for the model.",
+            "format": "google-duration",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "GoogleAiGenerativelanguageV1betaGroundingSupport": {
         "description": "Grounding support.",
         "properties": {
@@ -3872,6 +4393,79 @@
         },
         "type": "object"
       },
+      "LiveUsageMetadata": {
+        "description": "Usage metadata about response(s).",
+        "properties": {
+          "cachedContentTokenCount": {
+            "description": "Number of tokens in the cached part of the prompt (the cached content)",
+            "format": "int32",
+            "type": "integer"
+          },
+          "cacheTokensDetails": {
+            "description": "Output only. List of modalities of the cached content in the request input.",
+            "items": {
+              "$ref": "#/components/schemas/ModalityTokenCount"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "promptTokenCount": {
+            "description": "Output only. Number of tokens in the prompt. When `cached_content` is set, this is still the total effective prompt size meaning this includes the number of tokens in the cached content.",
+            "format": "int32",
+            "readOnly": true,
+            "type": "integer"
+          },
+          "promptTokensDetails": {
+            "description": "Output only. List of modalities that were processed in the request input.",
+            "items": {
+              "$ref": "#/components/schemas/ModalityTokenCount"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "responseTokenCount": {
+            "description": "Output only. Total number of tokens across all the generated response candidates.",
+            "format": "int32",
+            "readOnly": true,
+            "type": "integer"
+          },
+          "responseTokensDetails": {
+            "description": "Output only. List of modalities that were returned in the response.",
+            "items": {
+              "$ref": "#/components/schemas/ModalityTokenCount"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "thoughtsTokenCount": {
+            "description": "Output only. Number of tokens of thoughts for thinking models.",
+            "format": "int32",
+            "readOnly": true,
+            "type": "integer"
+          },
+          "toolUsePromptTokenCount": {
+            "description": "Output only. Number of tokens present in tool-use prompt(s).",
+            "format": "int32",
+            "readOnly": true,
+            "type": "integer"
+          },
+          "toolUsePromptTokensDetails": {
+            "description": "Output only. List of modalities that were processed for tool-use request inputs.",
+            "items": {
+              "$ref": "#/components/schemas/ModalityTokenCount"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "totalTokenCount": {
+            "description": "Output only. Total token count for the generation request (prompt + response candidates).",
+            "format": "int32",
+            "readOnly": true,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "LogprobsResult": {
         "description": "Logprobs Result",
         "properties": {
@@ -3953,6 +4547,23 @@
           "streamableHttpTransport": {
             "$ref": "#/components/schemas/StreamableHttpTransport",
             "description": "A transport that can stream HTTP requests and responses."
+          }
+        },
+        "type": "object"
+      },
+      "MediaResolution": {
+        "description": "Media resolution for tokenization.",
+        "properties": {
+          "level": {
+            "description": "The tokenization quality used for given media.",
+            "enum": [
+              "MEDIA_RESOLUTION_UNSPECIFIED",
+              "MEDIA_RESOLUTION_LOW",
+              "MEDIA_RESOLUTION_MEDIUM",
+              "MEDIA_RESOLUTION_HIGH",
+              "MEDIA_RESOLUTION_ULTRA_HIGH"
+            ],
+            "type": "string"
           }
         },
         "type": "object"
@@ -4899,6 +5510,20 @@
         },
         "type": "object"
       },
+      "SessionResumptionUpdate": {
+        "description": "Update of the session resumption state. Only sent if `BidiGenerateContentSetup.session_resumption` was set.",
+        "properties": {
+          "newHandle": {
+            "description": "New handle that represents a state that can be resumed. Empty if `resumable`=false.",
+            "type": "string"
+          },
+          "resumable": {
+            "description": "True if the current session can be resumed at this point. Resumption is not possible at some points in the session. For example, when the model is executing function calls or generating. Resuming the session (using a previous session token) in such a state will result in some data loss. In these cases, `new_handle` will be empty and `resumable` will be false.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "SlidingWindow": {
         "description": "The SlidingWindow method operates by discarding content at the beginning of the context window. The resulting context will always begin at the start of a USER role turn. System instructions and any `BidiGenerateContentSetup.prefix_turns` will always remain at the beginning of the result.",
         "properties": {
@@ -4937,6 +5562,20 @@
               "REPOSITORY"
             ],
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SourceMetadata": {
+        "description": "Metadata about the input source used for generating this audio chunk.",
+        "properties": {
+          "clientContent": {
+            "$ref": "#/components/schemas/BidiGenerateMusicClientContent",
+            "description": "Weighted prompts for generating this audio chunk."
+          },
+          "musicGenerationConfig": {
+            "$ref": "#/components/schemas/BidiGenerateMusicGenerationConfig",
+            "description": "Music generation config for generating this audio chunk."
           }
         },
         "type": "object"
@@ -5298,6 +5937,18 @@
               "MEDIA_PROCESSING"
             ],
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Tools": {
+        "description": "Wrapper for the list of tools to distinguish between: - The list of tools being absent (no update) and - The list of tools being empty (clear the previous list).",
+        "properties": {
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/Tool"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -5823,6 +6474,28 @@
         },
         "type": "object"
       },
+      "VoiceActivity": {
+        "description": "Voice activity detected in audio stream.",
+        "properties": {
+          "audioOffset": {
+            "description": "Output only. The time voice activity detected in audio time, relative to the start of the audio stream.",
+            "format": "google-duration",
+            "readOnly": true,
+            "type": "string"
+          },
+          "type": {
+            "description": "Output only. The type of the VAD(voice activity detection) signal.",
+            "enum": [
+              "TYPE_UNSPECIFIED",
+              "ACTIVITY_START",
+              "ACTIVITY_END"
+            ],
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "VoiceConfig": {
         "description": "The configuration for the voice to use.",
         "properties": {
@@ -5856,6 +6529,21 @@
       "WebSearch": {
         "description": "Standard web search for grounding and related configurations.",
         "properties": {},
+        "type": "object"
+      },
+      "WeightedPrompt": {
+        "description": "Weighted prompt as the model input.",
+        "properties": {
+          "text": {
+            "description": "Text prompt.",
+            "type": "string"
+          },
+          "weight": {
+            "description": "Required. Weight of the prompt. The weight is used to control the relative importance of the prompt. Higher weights are more important than lower weights. Weights of all weighted_prompts in this BidiGenerateMusicClientContent must not be all 0. Weights of all weighted_prompts in this BidiGenerateMusicClientContent message will be normalized.",
+            "format": "float",
+            "type": "number"
+          }
+        },
         "type": "object"
       },
       "WhiteSpaceConfig": {
