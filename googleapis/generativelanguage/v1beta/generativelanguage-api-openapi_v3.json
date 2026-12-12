@@ -3500,7 +3500,7 @@
           },
           "translationConfig": {
             "$ref": "#/components/schemas/TranslationConfig",
-            "description": "Optional. Config for translation."
+            "description": "Optional. Config for real-time speech-to-speech translation. Supported only by the Live API (`BidiGenerateContent` / `BidiGenerateContentConstrained` over WebSockets) with Live Translate models such as `gemini-4-live-translate`. Not supported by unary `generateContent`, `streamGenerateContent`, or the Batch API."
           }
         },
         "type": "object"
@@ -6043,7 +6043,7 @@
         "type": "object"
       },
       "TranslationConfig": {
-        "description": "Config for translation features.",
+        "description": "Config for real-time speech-to-speech translation. Supported only by the Live API (`BidiGenerateContent` / `BidiGenerateContentConstrained` over WebSockets) with Live Translate models such as `gemini-4-live-translate`. Not supported by unary `generateContent`, `streamGenerateContent`, or the Batch API.",
         "properties": {
           "echoTargetLanguage": {
             "description": "Optional. If true, the model will generate audio when the target language is spoken, essentially it will parrot the input. If false, we will not produce audio for the target language.",
