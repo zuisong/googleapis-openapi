@@ -5228,7 +5228,8 @@
               "LOW",
               "MEDIUM",
               "HIGH",
-              "XHIGH"
+              "XHIGH",
+              "MAX"
             ],
             "type": "string"
           }
@@ -5920,7 +5921,7 @@
             "type": "array"
           },
           "endOffset": {
-            "description": "Optional. The end offset of the video.",
+            "description": "Optional. The end offset of the video, relative to the start of the video.",
             "format": "google-duration",
             "type": "string"
           },
@@ -5930,7 +5931,7 @@
             "type": "number"
           },
           "startOffset": {
-            "description": "Optional. The start offset of the video.",
+            "description": "Optional. The start offset of the video, relative to the start of the video.",
             "format": "google-duration",
             "type": "string"
           }
