@@ -5228,8 +5228,7 @@
               "LOW",
               "MEDIUM",
               "HIGH",
-              "XHIGH",
-              "MAX"
+              "XHIGH"
             ],
             "type": "string"
           }
